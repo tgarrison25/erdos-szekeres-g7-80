@@ -1,0 +1,8 @@
+started Mon Dec 7 07:10:10 EST 2026
+steps whose formula held their parent's inherited clauses (each checked against a certified lemmas step): 1399959
+nodes 1531032: done 1531032; proofs in [proof store]
+steps checked against: base.cnf 2636; base=8d357208f472ffeb 1575389 (459258 of base.cnf's 603098 clauses, checked a subset)
+certified: root cover yes, 1486683 leaves, 44348 splits; proof files missing: 0; leaf proofs kept as sha256 only: 1516067; split files changed: 0
+RESULT UNSAT: the root cover and all 1486683 leaves and 44348 splits below it are certified by checked LRAT proofs (all kept but 1516067 leaf proofs, checked when made and kept as sha256 only)
+exit 0 Mon Dec 7 07:24:38 EST 2026
+

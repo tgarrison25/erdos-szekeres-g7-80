@@ -1,0 +1,96 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.85in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\setlist{itemsep=1pt,topsep=2pt,parsep=0pt,leftmargin=1.2em}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\setlength{\parskip}{2pt}
+\title{A certified SAT computation toward $g(7)\le 80$:\\ what we tried, what worked, and what it cost}
+\author{Thomas Garrison, University of Florida}
+\date{December 7, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+\noindent
+We report a certified cube-and-conquer computation showing that the formula we call 4H+ is unsatisfiable. 4H+ is
+an apex with nine consecutive blocks: two single points, two convex hexagons, a block that contains a 4-cup or a 4-cap,
+two more hexagons, and two single points. If the block reduction and the encoding are sound, this gives
+$g(7)\le 80$. The run took 33{,}160 CPU-hours on HiPerGator over eight days, and every step has an LRAT proof that was
+checked when it was made. Sections~\ref{sec:yes} and~\ref{sec:no} list what worked and what did not.
+\end{abstract}
+
+\section{Method}
+Choose an extremal point (the apex), sort the other points by angle around it, and cut them into consecutive blocks of
+$\mathrm{ES}(k)$ points: a block of 17 points holds a convex hexagon, and a block of 7 holds a 4-cup or a 4-cap
+(Erd\H{o}s--Szekeres). If ``apex plus one such structure per block, with no convex 7-gon'' is unsatisfiable, then
+$g(7)\le 1+\sum \mathrm{ES}(k_i)$. For 4H+ the sum is $1+1+17+17+7+17+17+1+1=79$, so $g(7)\le 80$. The encoding is
+Heule and Scheucher's signotope encoding with cup and cap chains and a reflection break. The formula has 33 points,
+70{,}304 variables and 603{,}098 clauses. The solver runs on a 459{,}258-clause subset that keeps four signotope axioms
+per 4-tuple (AX4). Every leaf and every split is proved by CaDiCaL with an LRAT proof, checked at once by
+\texttt{frat-rs}. Our coordinator \texttt{c3} keeps 1\% of leaf proofs and records the others by SHA-256; this is safe
+because CaDiCaL is deterministic and the proofs were byte-identical on rerun.
+
+\section{Timing data}
+\begin{tabularx}{\linewidth}{@{}l l r r L@{}}
+\toprule
+run & bound & CPU-h & wall & outcome \\
+\midrule
+6 hexagons (test bed)$^*$ & 103 & 25{,}994 & 9 days & certified UNSAT, Nov 13; the tail taught us how to split \\
+\textbf{4H+ (SSHHCHHSS)} & \textbf{80} & \textbf{33{,}160} & \textbf{8 days} & \textbf{certified UNSAT, Dec 7}: 131{,}072 top cubes, 1{,}486{,}683 leaves, 44{,}348 splits; audit 14 min \\
+\bottomrule
+\end{tabularx}
+
+\smallskip\noindent
+{\footnotesize $^*$This run started with \texttt{march\_cu} cubes and switched to the block-shape split at the end. With the
+block-shape split from the start, we estimate about 6{,}600 CPU-h, from a random sample of 2{,}000 cubes.}
+
+\smallskip\noindent
+The prediction held up. A blocks-only test of 74 cubes put 4H+ at $(2.7\pm0.7)\times10^4$ CPU-hours. A random sample
+of 3{,}000 top cubes put it at $(3.17\pm0.06)\times10^4$, and the run used $3.32\times10^4$. Of the CPU, 52\% went to
+solves that ended UNSAT, 45\% to solves that hit the 20-minute cap and were split, and 4\% to checks and lemma
+extraction. Below the top, every split we checked was a window split (20{,}328 by December 2), with no fallback to
+lookahead. The run used about 288 CPU-hours per hour on 298 cores. Certification cost little: CaDiCaL with LRAT ran
+$1.1\times$ the uncertified time, against $2.8\times$ for kissat with DRAT.
+
+\clearpage
+\section{What worked}\label{sec:yes}
+\begin{tabularx}{\linewidth}{@{}l L@{}}
+\toprule
+idea & effect \\
+\midrule
+spread hexagon (extra clauses, not a split) & the 1st, 3rd and 5th points of the blocks hold a hexagon ($\mathrm{ES}(6)=17$); implied, so sound; it links the blocks \\
+block-shape top split (the hexagons' shape bits) & slowest child $5\times$ faster than lookahead; stuck pieces resolved 8 of 8 against 0 of 24; it closed the 6-hexagon run's last cube \\
+Heule--Scheucher window split under the block top & better than lookahead below the top; 4H+ split 44{,}348 nodes, and every split checked (20{,}328 by Dec 2) was a window split \\
+20-min cap; children inherit clauses of $\le5$ literals & $1.61\times$ over the 1-hour production cap at level 1, with every inherited clause traced by the audit \\
+a cup/cap block & 4H+ was about $6\times$ cheaper than our previous best formula \\
+gap-bit split once the window runs out (tests only) & in an A/B on 8 pieces it was at least $2.8\times$ cheaper than lookahead; the tests use it now \\
+\bottomrule
+\end{tabularx}
+
+\section{What did not work}\label{sec:no}
+\begin{itemize}
+\item \emph{\texttt{march\_cu} cubes.} We started with these and now never use them: on the four nodes where both
+finished, they took 209.8 CPU-h against 27.7 for the block-shape split. They won only on one hard node.
+\item \emph{Other formulas.} Our first 6-pentagon formula is satisfiable over signotopes (cube 68
+of its level-10 split, in 4\,s). Bigger direct formulas and the 33-point formula without blocks are hopeless: three
+depth-18 nodes of the latter capped at 2\,h, a lower bound of $\ge3.9\times10^5$ CPU-h. Seven pentagons, X P P P P X,
+PHHHPC and the other cup/cap words whose tests capped often are all well above 4H+.
+\item \emph{Non-realizability.} The Localizer can only prove realizability. A lazy undrawability loop did not
+converge, and cube-level undrawability eliminated 0 of 1{,}074 cubes.
+\item \emph{Encoding changes.} Checking triangles (3--7\%), SBVA ($\approx5\%$), preprocessing (nothing), two spread
+sets ($2$--$8\times$ worse), minimum spread sets ($2.8$--$6.7\times$ worse), a second hexagon at heavy splits, and a
+no-6-cup spread.
+\item \emph{Tail splits.} Cap/cup splits (lookahead was $7\times$ cheaper per stuck piece), hull splits,
+conflict-variable splits, balanced splits, triage and middle caps, early splits at 2\,h (the parent won 109 races to
+7), dynamic lookahead (no split in 4\,h), and endgame splitting in general: every split adds pieces, so we split only
+to fill idle cores. In 84\% of lookahead splits the hardest child is the last one, which is why the
+block-shape split pays.
+\item \emph{Reuse.} Learned-lemma reuse and incremental solving of sibling cubes gave about $1.06\times$. A 31--98$\times$
+gain measured with DRAT-based clause capture vanished under sound LRAT capture (at most $1.2\times$).
+\item \emph{Late ideas for 4H+.} Gap bits instead of the window ($12$--$30\times$ worse at shallow levels); a hexagon-shape
+lemma (dead: every one of the 15 shapes occurs alone); proof cores that leave a cube bit unused (dead by CPU: they
+cover only free 6-cup cubes).
+\end{itemize}
+\end{document}

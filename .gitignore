@@ -1,0 +1,6 @@
+__pycache__/
+solver/bin/
+solver/build/
+certificate/results/
+certificate/tree/
+*.tmp
